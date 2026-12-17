@@ -14,17 +14,21 @@ Seeded synthetic data, skill normalization, hybrid ranking, and fairness-aware F
    source .venv/bin/activate
    ```
 
-2. Install dependencies:
+2. Install dependencies into the venv (use `python -m pip` if `pip` is not on PATH):
 
    ```bash
-   pip install -r requirements.txt
+   python -m pip install -r requirements.txt
    ```
+
+   In Cursor/VS Code: select interpreter `.venv\Scripts\python.exe` (Command Palette → “Python: Select Interpreter”).
 
 3. Run tests:
 
    ```bash
-   pytest
+   python -m pytest
    ```
+
+> **Note:** On Python 3.14, `scikit-learn` is skipped (no wheel yet); Week 1 tests only need `pytest`.
 
 ## Optional: generate synthetic JSONL
 

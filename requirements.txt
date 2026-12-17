@@ -1,5 +1,6 @@
 # Pinned versions (fastapi, pydantic, scikit-learn, pytest)
-fastapi==0.115.6
-pydantic==2.10.4
-scikit-learn==1.6.0
+# Use the project .venv (Python 3.14+ needs these newer pins for wheels)
+fastapi==0.168.1
+pydantic==2.14.4
+scikit-learn==1.6.0; python_version < "3.14"
 pytest==8.3.4
