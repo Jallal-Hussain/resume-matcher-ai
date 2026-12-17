@@ -41,3 +41,23 @@ PYTHONPATH=src python -m matcher.data_gen
 ```
 
 Writes `candidates.jsonl`, `jobs.jsonl`, and `outcomes.jsonl` under `data/synthetic/`.
+
+## Sample output counts
+
+The default seed (`42`) creates:
+
+- 300 candidates
+- 60 jobs
+- 1,200 application outcomes
+
+Candidates include fresh graduates and varied experience levels, with messy skill
+spellings and aliases. Jobs include required and preferred skills; outcomes contain
+explicit ISO application timestamps and a binary shortlist label.
+
+## PR summary
+
+When opening a pull request, summarize:
+
+1. The implementation or data-generation behavior changed.
+2. How reproducibility and realism were verified.
+3. The validation commands run and their result.
