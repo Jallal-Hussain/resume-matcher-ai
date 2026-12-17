@@ -1,1 +1,5 @@
 # Pinned versions (fastapi, pydantic, scikit-learn, pytest)
+fastapi==0.115.6
+pydantic==2.10.4
+scikit-learn==1.6.0
+pytest==8.3.4
