@@ -16,7 +16,8 @@ except ImportError:
     cosine_similarity = None
 
 
-DEFAULT_CONFIG_PATH = Path(__file__).with_name("hybrid_config.json")
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_CONFIG_PATH = REPOSITORY_ROOT / "config" / "weights.json"
 
 
 def _clamp(value: float, low: float = 0.0, high: float = 1.0) -> float:
@@ -203,12 +204,14 @@ class HybridMatcher:
             + text_contribution
             + experience_contribution
         )
-        if mandatory_coverage < self.mandatory_cap_threshold:
+        cap_applied = mandatory_coverage < self.mandatory_cap_threshold
+        if cap_applied:
             final_score = min(final_score, self.mandatory_cap_score)
         final_score = _clamp(final_score, 0.0, 100.0)
 
         return {
             "score": round(final_score, 2),
+            "cap_applied": cap_applied,
             "matched_required": matched_required,
             "missing_required": missing_required,
             "matched_preferred": matched_preferred,

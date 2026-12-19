@@ -24,7 +24,26 @@ def test_mandatory_skill_cap_is_applied_below_threshold():
         },
     )
     assert result["score"] <= 55.0
+    assert result["cap_applied"] is True
     assert result["missing_required"] == ["docker", "fastapi", "python", "sql"]
+
+
+def test_mandatory_skill_cap_is_not_applied_at_threshold():
+    matcher = HybridMatcher(CONFIG_PATH)
+    result = matcher.match(
+        {
+            "resume_text": "Built Python and SQL services.",
+            "raw_skills": ["Python", "SQL"],
+            "years_exp": 3,
+        },
+        {
+            "title": "Backend Engineer",
+            "required_skills": ["Python", "SQL", "FastAPI", "Docker"],
+            "preferred_skills": [],
+            "required_years": 3,
+        },
+    )
+    assert result["cap_applied"] is False
 
 
 def test_component_and_score_values_are_bounded():

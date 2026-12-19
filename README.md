@@ -80,3 +80,7 @@ python scripts/compare_rankers.py
 The comparison script accepts a frozen JSONL benchmark with `--golden
 <path>`. Its output is deterministic and reports macro-averaged metrics over
 job or role-family queries.
+
+The ranker loads weights, the mandatory-cap threshold, and TF-IDF options from
+[`config/weights.json`](config/weights.json). Match results include
+`cap_applied` so callers can explain when the 55.0-point guardrail is active.
