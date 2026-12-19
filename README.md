@@ -61,3 +61,22 @@ When opening a pull request, summarize:
 1. The implementation or data-generation behavior changed.
 2. How reproducibility and realism were verified.
 3. The validation commands run and their result.
+
+## Hybrid ranker benchmark
+
+Run the offline baseline comparison against the synthetic Week 2 application
+benchmark:
+
+```powershell
+$env:PYTHONPATH = "src"
+python scripts/compare_rankers.py
+```
+
+| Ranker | Precision@5 | NDCG@10 |
+|---|---:|---:|
+| Baseline (pure keyword overlap) | 0.4000 | 0.5814 |
+| Hybrid matcher | 0.4100 | 0.5984 |
+
+The comparison script accepts a frozen JSONL benchmark with `--golden
+<path>`. Its output is deterministic and reports macro-averaged metrics over
+job or role-family queries.

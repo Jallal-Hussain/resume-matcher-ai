@@ -1,0 +1,17 @@
+{
+  "weights": {
+    "mandatory_skill_coverage": 0.55,
+    "preferred_skill_coverage": 0.20,
+    "text_similarity_cosine": 0.15,
+    "experience_alignment": 0.10
+  },
+  "mandatory_cap": {
+    "threshold": 0.50,
+    "score": 55.0
+  },
+  "tfidf": {
+    "sublinear_tf": true,
+    "ngram_range": [1, 2],
+    "stop_words": "english"
+  }
+}
