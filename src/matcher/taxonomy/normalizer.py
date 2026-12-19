@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import TypedDict
 
@@ -25,6 +26,7 @@ class SkillExtractionResult(TypedDict):
     matched_aliases: list[str]
 
 
+@lru_cache(maxsize=1)
 def load_taxonomy(path: str | Path = DEFAULT_TAXONOMY_PATH) -> dict[str, tuple[str, ...]]:
     """Load and validate the canonical skill-to-alias mapping."""
     taxonomy_path = Path(path)

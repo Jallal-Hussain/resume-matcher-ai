@@ -81,6 +81,48 @@ The comparison script accepts a frozen JSONL benchmark with `--golden
 <path>`. Its output is deterministic and reports macro-averaged metrics over
 job or role-family queries.
 
+## FastAPI service
+
+Start the API:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m uvicorn matcher.api.main:app --reload
+```
+
+Swagger UI is available at `http://127.0.0.1:8000/docs`.
+
+Health check:
+
+```powershell
+curl.exe http://127.0.0.1:8000/healthz
+```
+
+Match example:
+
+```powershell
+$body = '{"candidate_resume":"BSCS grad skilled in Python, SQL, FastAPI, Git","candidate_years_exp":1.5,"job_title":"Junior AI Engineer","required_skills":["python","fastapi","sql","docker"],"preferred_skills":["pytest","redis"]}'
+$payload = Join-Path $env:TEMP "resume-matcher-match.json"
+Set-Content -LiteralPath $payload -Value $body -Encoding ascii -NoNewline
+curl.exe -X POST "http://127.0.0.1:8000/api/v1/match" `
+  -H "Content-Type: application/json" `
+  --data-binary "@$payload"
+Remove-Item -LiteralPath $payload
+```
+
+Example response:
+
+```json
+{
+  "score": 55.0,
+  "matched_required": ["fastapi", "python", "sql"],
+  "missing_required": ["docker"],
+  "model_version": "hybrid-v1.0",
+  "latency_ms": 11.2,
+  "request_id": "req_8f2a1c"
+}
+```
+
 The ranker loads weights, the mandatory-cap threshold, and TF-IDF options from
 [`config/weights.json`](config/weights.json). Match results include
 `cap_applied` so callers can explain when the 55.0-point guardrail is active.
