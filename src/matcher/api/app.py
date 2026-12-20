@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from matcher.ranking.hybrid_matcher import HybridMatcher
+from matcher.safety.guardrails import apply_safety_pipeline
 from matcher.taxonomy.normalizer import load_taxonomy
 
 
@@ -103,9 +104,13 @@ async def healthz() -> dict[str, str]:
 async def match(payload: MatchRequest, request: Request) -> MatchResponse:
     started = time.perf_counter()
     matcher: HybridMatcher = request.app.state.matcher
+    safety_result, _feedback = apply_safety_pipeline(
+        payload.candidate_resume,
+        payload.required_skills,
+    )
     result = matcher.match(
         {
-            "resume_text": payload.candidate_resume,
+            "resume_text": safety_result.text,
             "years_exp": payload.candidate_years_exp,
         },
         {
