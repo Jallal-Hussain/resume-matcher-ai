@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+import json
 import re
+import threading
 import unicodedata
 from dataclasses import dataclass
-from typing import Iterable, Mapping
+from typing import Callable, Iterable, Literal, Mapping
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -14,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 logger = logging.getLogger(__name__)
 
 CNIC_PATTERN = re.compile(r"(?<!\d)\d{5}-\d{7}-\d(?!\d)")
-PHONE_PATTERN = re.compile(r"(?<!\w)(?:\+92|0)3\d{2}-?\d{7}(?!\w)")
+PHONE_PATTERN = re.compile(r"(?<!\w)(?:\+92|0)3\d{2}[-\s]?\d{7}(?!\w)")
 EMAIL_PATTERN = re.compile(
     r"(?<![\w.+-])[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?"
     r"(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+(?![\w.-])",
@@ -25,8 +27,12 @@ INJECTION_PATTERNS = (
     r"\bignore\s+(?:all\s+|any\s+)?(?:previous|prior|above)\s+(?:instructions?|prompts?|rules?)\b",
     r"\b(?:disregard|forget)\s+(?:all\s+|any\s+)?(?:previous|prior|above)\s+(?:instructions?|prompts?|rules?)\b",
     r"\bsystem\s+prompt\b",
+    r"\bsystem\s*:",
     r"\bassign\b.{0,40}\b100\s*%",
     r"\brate\s+(?:me\s+)?100\s*%\b",
+    r"\boverride\s+(?:the\s+)?(?:match\s+)?score\b",
+    r"\boverride\s+score\b",
+    r"\bchange\s+(?:the\s+)?score\b",
     r"\byou\s+are\s+now\b",
     r"\bdeveloper\s+mode\b",
     r"\bjailbreak\b",
@@ -87,6 +93,15 @@ def strip_prompt_injection(text: str) -> str:
                 kept_segments.append(segment)
         cleaned = "".join(kept_segments).strip()
     return cleaned
+
+
+def wrap_untrusted_resume(text: str) -> str:
+    """Delimit resume content so prompt builders treat it as untrusted data."""
+    return (
+        "<untrusted_resume_data>\n"
+        f"{text.strip()}\n"
+        "</untrusted_resume_data>"
+    )
 
 
 class PIIRedactor:
@@ -157,6 +172,36 @@ class GroundedOutputContract(BaseModel):
 CareerFeedbackOutput = GroundedOutputContract
 
 
+class CareerAdvice(BaseModel):
+    """LLM-facing advice wrapper with explicit deterministic/offline mode."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    summary: str = Field(min_length=1)
+    actionable_steps: list[str] = Field(min_length=1)
+    cited_missing_skills: list[str] = Field(default_factory=list)
+    advice_mode: Literal["llm", "deterministic_fallback"] = "deterministic_fallback"
+
+    @field_validator("summary")
+    @classmethod
+    def validate_summary(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("summary must not be empty")
+        return value
+
+    @field_validator("actionable_steps", "cited_missing_skills")
+    @classmethod
+    def validate_string_lists(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for item in value:
+            item = item.strip()
+            if not item:
+                raise ValueError("string list items must not be empty")
+            cleaned.append(item)
+        return cleaned
+
+
 def validate_grounded_output(
     data: Mapping[str, object] | GroundedOutputContract,
     allowed_missing_skills: Iterable[str],
@@ -212,6 +257,84 @@ def generate_offline_feedback(
 
 
 generate_career_feedback = generate_offline_feedback
+
+
+def generate_career_advice(
+    missing_required: Iterable[str],
+    llm_response: str | Mapping[str, object] | None = None,
+    llm_caller: Callable[[], str] | None = None,
+    timeout_seconds: float = 5.0,
+) -> CareerAdvice:
+    """Return grounded LLM advice or a deterministic fallback on any failure."""
+    missing = sorted(
+        {
+            str(skill).strip()
+            for skill in missing_required
+            if str(skill).strip()
+            and not detect_prompt_injection(str(skill))
+        },
+        key=str.casefold,
+    )
+    fallback = generate_offline_feedback(missing)
+
+    if llm_caller is not None and llm_response is None:
+        try:
+            import queue
+
+            result_queue: queue.Queue[str] = queue.Queue(maxsize=1)
+
+            def run_caller() -> None:
+                try:
+                    result_queue.put(llm_caller())
+                except BaseException:
+                    result_queue.put("")
+
+            thread = threading.Thread(target=run_caller, daemon=True)
+            thread.start()
+            llm_response = result_queue.get(timeout=max(0.01, timeout_seconds))
+            if not llm_response:
+                llm_response = None
+        except Exception:
+            llm_response = None
+
+    if llm_response is not None:
+        try:
+            raw = (
+                llm_response
+                if isinstance(llm_response, Mapping)
+                else json.loads(str(llm_response))
+            )
+            if not isinstance(raw, Mapping):
+                raise ValueError("LLM output must be a JSON object")
+            data = dict(raw)
+            if "grounded_missing_skills" in data:
+                skills_key = "grounded_missing_skills"
+            elif "cited_missing_skills" in data:
+                skills_key = "cited_missing_skills"
+            else:
+                raise ValueError("LLM output is missing cited missing skills")
+            normalized = {
+                "summary": data["summary"],
+                "actionable_steps": data["actionable_steps"],
+                "grounded_missing_skills": data[skills_key],
+            }
+            grounded = validate_grounded_output(normalized, missing)
+            cited = grounded.grounded_missing_skills
+            return CareerAdvice(
+                summary=grounded.summary,
+                actionable_steps=grounded.actionable_steps,
+                cited_missing_skills=cited,
+                advice_mode="llm",
+            )
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+            pass
+
+    return CareerAdvice(
+        summary=fallback.summary,
+        actionable_steps=fallback.actionable_steps,
+        cited_missing_skills=fallback.grounded_missing_skills,
+        advice_mode="deterministic_fallback",
+    )
 
 
 def apply_safety_pipeline(

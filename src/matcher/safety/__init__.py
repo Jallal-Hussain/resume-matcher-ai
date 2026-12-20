@@ -2,6 +2,7 @@
 
 from .guardrails import (
     CareerFeedbackOutput,
+    CareerAdvice,
     GroundedOutputContract,
     PIIRedactor,
     PromptInjectionDetector,
@@ -10,15 +11,18 @@ from .guardrails import (
     detect_prompt_injection,
     generate_career_feedback,
     generate_offline_feedback,
+    generate_career_advice,
     redact_pii,
     sanitize_text,
     strip_prompt_injection,
     strip_zero_width_characters,
     validate_grounded_output,
+    wrap_untrusted_resume,
 )
 
 __all__ = [
     "CareerFeedbackOutput",
+    "CareerAdvice",
     "GroundedOutputContract",
     "PIIRedactor",
     "PromptInjectionDetector",
@@ -27,9 +31,11 @@ __all__ = [
     "detect_prompt_injection",
     "generate_career_feedback",
     "generate_offline_feedback",
+    "generate_career_advice",
     "redact_pii",
     "sanitize_text",
     "strip_prompt_injection",
     "strip_zero_width_characters",
     "validate_grounded_output",
+    "wrap_untrusted_resume",
 ]
