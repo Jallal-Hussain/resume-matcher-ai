@@ -24,6 +24,8 @@ def _validate_text_bytes(value: str, field_name: str) -> str:
     value = value.strip()
     if not value:
         raise ValueError(f"{field_name} must not be empty")
+    if not any(char.isalnum() for char in value):
+        raise ValueError(f"{field_name} must contain text")
     if len(value.encode("utf-8")) > MAX_TEXT_BYTES:
         raise ValueError(f"{field_name} must not exceed 50KB")
     return value

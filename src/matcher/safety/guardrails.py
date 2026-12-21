@@ -16,7 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 logger = logging.getLogger(__name__)
 
 CNIC_PATTERN = re.compile(r"(?<!\d)\d{5}-\d{7}-\d(?!\d)")
-PHONE_PATTERN = re.compile(r"(?<!\w)(?:\+92|0)3\d{2}[-\s]?\d{7}(?!\w)")
+PHONE_PATTERN = re.compile(
+    r"(?<!\w)(?:\+92[-\s]?|0)3\d{2}[-\s]?\d{7}(?!\w)"
+)
 EMAIL_PATTERN = re.compile(
     r"(?<![\w.+-])[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?"
     r"(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+(?![\w.-])",
