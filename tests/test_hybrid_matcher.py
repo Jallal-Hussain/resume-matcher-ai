@@ -46,6 +46,16 @@ def test_mandatory_skill_cap_is_not_applied_at_threshold():
     assert result["cap_applied"] is False
 
 
+def test_deterministic_only_mode_disables_sklearn_text_similarity():
+    matcher = HybridMatcher(CONFIG_PATH, deterministic_only=True)
+    score = matcher.text_similarity(
+        "python sql fastapi backend",
+        "python sql fastapi backend",
+    )
+    assert score == 1.0
+    assert matcher.deterministic_only is True
+
+
 def test_component_and_score_values_are_bounded():
     matcher = HybridMatcher(CONFIG_PATH)
     result = matcher.match(

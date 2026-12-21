@@ -41,11 +41,17 @@ def _coverage(matched: set[str], required: list[str]) -> float:
 class HybridMatcher:
     """Rank a candidate against a job using skill and text signals."""
 
-    def __init__(self, config_path: str | Path = DEFAULT_CONFIG_PATH) -> None:
+    def __init__(
+        self,
+        config_path: str | Path = DEFAULT_CONFIG_PATH,
+        *,
+        deterministic_only: bool = False,
+    ) -> None:
         path = Path(config_path)
         with path.open("r", encoding="utf-8") as config_file:
             config = json.load(config_file)
 
+        self.deterministic_only = deterministic_only
         weights = config["weights"]
         mandatory_cap = config["mandatory_cap"]
         tfidf = config["tfidf"]
@@ -61,6 +67,14 @@ class HybridMatcher:
     def text_similarity(self, resume_text: str, job_text: str) -> float:
         if not resume_text.strip() or not job_text.strip():
             return 0.0
+        if self.deterministic_only:
+            resume_tokens = set(resume_text.lower().split())
+            job_tokens = set(job_text.lower().split())
+            if not resume_tokens or not job_tokens:
+                return 0.0
+            return len(resume_tokens & job_tokens) / (
+                len(resume_tokens) * len(job_tokens)
+            ) ** 0.5
         if TfidfVectorizer is None or cosine_similarity is None:
             resume_tokens = set(resume_text.lower().split())
             job_tokens = set(job_text.lower().split())

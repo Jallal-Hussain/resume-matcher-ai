@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 import uuid
+import os
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -84,7 +85,11 @@ class MatchResponse(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.normalizer = load_taxonomy()
-    app.state.matcher = HybridMatcher()
+    mode = os.getenv("MATCHER_MODE", "hybrid").strip().lower()
+    app.state.matcher_mode = mode
+    app.state.matcher = HybridMatcher(
+        deterministic_only=(mode == "deterministic_only")
+    )
     yield
     app.state.normalizer = None
     app.state.matcher = None
