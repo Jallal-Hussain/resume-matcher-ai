@@ -13,6 +13,7 @@ from typing import TypedDict
 DEFAULT_TAXONOMY_PATH = Path(__file__).resolve().parents[3] / "data" / "taxonomy.json"
 LEFT_BOUNDARY = r"(?<![A-Za-z0-9_+#])"
 RIGHT_BOUNDARY = r"(?![A-Za-z0-9_+#])"
+MAX_SKILL_TEXT_BYTES = 50 * 1024
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,10 @@ def extract_skills(text: str) -> SkillExtractionResult:
     """Extract unique canonical skills and raw, unique matched aliases."""
     if not isinstance(text, str) or not text:
         return {"canonical_skills": [], "matched_aliases": []}
+
+    text_bytes = text.encode("utf-8")
+    if len(text_bytes) > MAX_SKILL_TEXT_BYTES:
+        text = text_bytes[:MAX_SKILL_TEXT_BYTES].decode("utf-8", errors="ignore")
 
     canonical_matches: set[str] = set()
     matched_aliases: dict[str, str] = {}

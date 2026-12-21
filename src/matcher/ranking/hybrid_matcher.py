@@ -170,8 +170,6 @@ class HybridMatcher:
                 str(job_dict.get("title", "") or ""),
                 str(job_dict.get("description", "") or ""),
                 str(job_dict.get("job_text", "") or ""),
-                " ".join(str(skill) for skill in required_values),
-                " ".join(str(skill) for skill in preferred_values),
             ]
         ).strip()
         text_similarity = self.text_similarity(resume_text, job_text)

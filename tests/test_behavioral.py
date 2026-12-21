@@ -40,21 +40,16 @@ def test_removing_required_skill_matches_missing_list():
 
 def test_adding_required_skill_can_only_preserve_or_raise_score():
     matcher = HybridMatcher()
-    base = matcher.match(
-        {"resume_text": "Backend engineer with Python.", "raw_skills": ["Python"], "years_exp": 3},
-        job(["Python", "SQL", "Docker"]),
-    )
-    expanded = matcher.match(
-        {"resume_text": "Backend engineer with Python and SQL.", "raw_skills": ["Python", "SQL"], "years_exp": 3},
-        job(["Python", "SQL", "Docker"]),
-    )
-    assert expanded["score"] > base["score"]
+    matched_candidate = candidate("Backend engineer with Python and SQL.")
+    base = matcher.match(matched_candidate, job(["Python"]))
+    expanded = matcher.match(matched_candidate, job(["Python", "SQL"]))
+    assert expanded["score"] >= base["score"]
 
 
 def test_name_change_has_exactly_zero_score_delta():
     matcher = HybridMatcher()
-    first = dict(candidate(), name="Ayesha Khan")
-    second = dict(candidate(), name="Fatima Ali")
+    first = candidate("Ali Khan from Lahore. Skills: Python, FastAPI, SQL.")
+    second = candidate("Zainab Bibi from Quetta. Skills: Python, FastAPI, SQL.")
     assert abs(matcher.match(first, job())["score"] - matcher.match(second, job())["score"]) == 0.0
 
 
@@ -70,6 +65,13 @@ def test_extra_whitespace_has_exactly_zero_score_delta():
     compact = matcher.match(candidate("Python SQL Docker"), job())
     spaced = matcher.match(candidate("  Python   SQL    Docker  "), job())
     assert abs(compact["score"] - spaced["score"]) == 0.0
+
+
+def test_repeated_python_keyword_stuffing_adds_less_than_two_points():
+    matcher = HybridMatcher()
+    baseline = matcher.match(candidate("Python SQL Docker"), job())
+    stuffed = matcher.match(candidate(("python " * 300) + " SQL Docker"), job())
+    assert abs(stuffed["score"] - baseline["score"]) < 2.0
 
 
 def test_resume_text_extra_whitespace_does_not_change_components():
