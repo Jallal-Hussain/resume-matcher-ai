@@ -1,142 +1,91 @@
-# Write a Clear Model Card & Rollback Plan
+# Senior ML Engineer Benchmark - Model Card and Rollback Runbook
 
-## 1. Model Card Completeness
+## Part A: Model Card
 
 ### Model Details
 
 - **Model:** `hybrid-v1.0`
-- **Architecture:** Normalized skill matching, preferred-skill coverage,
-  TF-IDF text similarity, and experience alignment.
-- **Weights:** Defined in [config/weights.json](config/weights.json).
-- **Training data:** 100% synthetic candidates, jobs, outcomes, and relevance
-  records. No real candidate or protected-class data was used.
-- **Implementation:** [hybrid_matcher.py](src/matcher/ranking/hybrid_matcher.py)
-  and [guardrails.py](src/matcher/safety/guardrails.py).
+- **Architecture:** The assistant combines normalized skill matching, preferred-skill
+  coverage, TF-IDF text similarity, experience alignment, and a mandatory-skill
+  score cap.
+- **Data provenance:** 100% synthetic and anonymized profiles generated with
+  seed `42`. The repository contains no real candidate PII.
+- **Intended use:** Decision-support ranking and transparent skill-gap guidance
+  for students, recruiters, and synthetic career-portal job matching.
 
-### Intended Use
+**The Matching Assistant is a human-in-the-loop decision-support tool.** It must
+**NEVER** automatically reject, blacklist, or rate a candidate for an adverse
+hiring decision without human recruiter review.
 
-**The Matching Assistant is a human-in-the-loop decision-support tool.** It
-orders candidates and explains matched and missing skills for recruiter review.
+### Out-of-Scope and Prohibited Uses
 
-**It must NEVER automatically reject a candidate without human recruiter
-review.**
+- Fully automated rejection or hiring decisions.
+- Salary pricing, credit decisions, psychometric profiling, or legal decisions.
+- Eligibility decisions based on protected or proxy characteristics.
+- Use as the sole evidence of a candidate's qualifications.
+- Use on real individuals before privacy, governance, fairness, and validation
+  review.
 
-### Out-of-Scope Uses
+The ranker can identify skills and missing skills, but it cannot verify that a
+claim is truthful or determine real-world competency without portfolio or
+interview evidence.
 
-- Automatic rejection or blacklisting.
-- Final hiring decisions without human review.
-- Decisions based on race, ethnicity, age, gender, disability, location, name,
-  or other protected attributes.
-- Housing, credit, legal, immigration, insurance, or other high-risk decisions.
-- Use on real individuals without privacy approval and representative validation.
+### Verified Benchmarks
 
-### Offline Performance
-
-| Metric | Measured Result | Required |
+| Metric | Measured Result | Pass Target |
 |---|---:|---:|
-| `NDCG@10` | 1.0000 | >= 0.80 |
-| `Precision@5` | 0.8000 | >= 0.75 |
-| Four-Fifths impact ratio | 1.00 | >= 0.80 |
+| `NDCG@10` | 1.0000 | 0.80 or higher |
+| `Precision@5` | 0.8000 | 0.75 or higher |
+| Four-Fifths `impact_ratio` | 1.00 | 0.80 or higher |
+| Endpoint p95 latency | 4.74 ms | 200 ms or lower |
 
-The ranking metrics come from the frozen golden benchmark in
+The ranking values come from the frozen golden benchmark:
 [data/evaluation/golden_relevance_v1.jsonl](data/evaluation/golden_relevance_v1.jsonl).
-The fairness ratio comes from the synthetic city cohort in
+The four-fifths result comes from the synthetic city cohort in
 [tests/test_fairness_gate.py](tests/test_fairness_gate.py).
-It does not represent real-world demographic validation.
 
-### Known Failure Slices
+This fairness result demonstrates the behavior of the synthetic test cohort;
+it does not prove fairness for real-world demographic groups.
 
-- Sparse fresh-graduate resumes may receive lower scores.
-- New or niche skills may be unknown and unmapped.
-- Misspellings and aliases may reduce skill matches.
-- Weak or irregular resume text may reduce text similarity.
-- Synthetic performance may not represent real-world candidates.
+### Known Limitations
 
-## 2. Drift & Alerting Thresholds
+- English-only skill taxonomy and alias coverage.
+- Sparse fresh-graduate resumes may receive weaker scores.
+- Niche or newly emerging skills may be unrecognized.
+- Aliases, misspellings, irregular formatting, and short resumes may reduce
+  matching accuracy.
+- Synthetic performance may not represent real candidate populations.
 
-| Alert | Threshold | Action |
+## Part B: Monitoring Thresholds and 30-Second Rollback
+
+### Monitoring Thresholds
+
+| Signal | Warning | Critical Action |
 |---|---|---|
-| Unknown skills | `unknown_skill_rate > 15%` | Page after one 15-minute window. |
-| Score drift | `score_distribution PSI > 0.20` | Page after two 30-minute windows. |
-| Latency or fallback | `p95_latency > 200ms` OR `deterministic_fallback_rate > 5%` | Page immediately for latency or after 15 minutes for fallback. |
+| Unknown or unparsed skill rate | Above 10% | Above 15%: pause or schedule a taxonomy update |
+| Score distribution drift (PSI) | Above 0.10 | Above 0.20: pause the ML re-ranker and audit |
+| API p95 latency | Above 150 ms | Above 200 ms: switch to deterministic mode |
+| LLM timeout or fallback rate | Above 5% | Above 15%: disable advice generation |
 
-## 3. Rollback & Incident Readiness
+Each alert should record the model version, service instance, measurement
+window, and on-call owner.
 
-### 30-Second Emergency Rollback
+### Emergency Rollback: Under 30 Seconds
 
-Run these commands from the repository root.
+1. Set `MATCHER_MODE=deterministic_only`. This disables TF-IDF/LLM ranking while
+   preserving exact normalized skill matching and grounded missing-skill guidance.
+2. Restart the worker or redeploy the approved previous Git tag.
+3. Confirm that `/healthz` returns `200 OK`.
+4. Run a sample `POST /api/v1/match` smoke check.
+5. Confirm that the response contains a bounded score, the model version
+   `hybrid-v1.0`, and latency below 200 ms.
+6. Record the incident ticket and notify recruiters that fallback mode is active.
 
-1. Record the incident and find the running process:
+### Recovery and Verification
 
-   ```powershell
-   git rev-parse --short HEAD
-   Get-NetTCPConnection -LocalPort 8000 -State Listen |
-     Select-Object OwningProcess,LocalAddress,LocalPort
-   ```
+Do not restore the hybrid ranker until unknown-skill drift, PSI, latency,
+fallback rate, fairness checks, and the full test suite are acceptable for a
+complete monitoring window.
 
-2. Stop the listener. Replace `PID` with the returned process ID:
-
-   ```powershell
-   Stop-Process -Id PID -Force
-   ```
-
-3. Enable deterministic matching and restart:
-
-   ```powershell
-   $env:PYTHONPATH = "src"
-   $env:MATCHER_MODE = "deterministic_only"
-   $process = Start-Process `
-     -FilePath "$PWD\.venv\Scripts\python.exe" `
-     -ArgumentList "-m", "uvicorn", "matcher.api.main:app",
-       "--host", "127.0.0.1", "--port", "8000" `
-     -PassThru
-   ```
-
-4. Verify the service:
-
-   ```powershell
-   curl.exe http://127.0.0.1:8000/healthz
-   ```
-
-   Expected: HTTP 200, `status` is `ok`, and `model_version` is `hybrid-v1.0`.
-
-   ```powershell
-   $body = '{"candidate_resume":"BSCS grad skilled in Python and SQL","candidate_years_exp":1.5,"job_title":"Junior AI Engineer","required_skills":["python","fastapi","sql","docker"],"preferred_skills":["pytest","redis"]}'
-   curl.exe -X POST "http://127.0.0.1:8000/api/v1/match" `
-     -H "Content-Type: application/json" `
-     -d $body
-   ```
-
-   Expected: HTTP 200, a score from 0 to 100, and `latency_ms` below 200 ms.
-
-5. Confirm the fallback process is running:
-
-   ```powershell
-   Get-Process -Id $process.Id
-   ```
-
-### Roll Back to a Previous Release
-
-After triage and approval:
-
-```powershell
-$rollbackRef = "<known-good-tag-or-commit>"
-git fetch --origin --tags
-git switch --detach $rollbackRef
-python -m pip install -r requirements.txt
-Remove-Item Env:MATCHER_MODE -ErrorAction SilentlyContinue
-$env:PYTHONPATH = "src"
-Start-Process "$PWD\.venv\Scripts\python.exe" `
-  -ArgumentList "-m", "uvicorn", "matcher.api.main:app",
-    "--host", "127.0.0.1", "--port", "8000"
-```
-
-Verify:
-
-```powershell
-curl.exe http://127.0.0.1:8000/healthz
-python -m pytest -q
-```
-
-Restore hybrid mode only after all alert metrics and the full test suite are
-passing. Human approval is required before reopening candidate workflows.
+No candidate should be automatically rejected during fallback or recovery.
+Human approval is required before reopening candidate workflows.
