@@ -81,6 +81,18 @@ The comparison script accepts a frozen JSONL benchmark with `--golden
 <path>`. Its output is deterministic and reports macro-averaged metrics over
 job or role-family queries.
 
+## Week 5 evaluation gates
+
+The offline and behavioral gates run entirely locally:
+
+```powershell
+python -m pytest -v
+```
+
+The suite includes the frozen `NDCG@10`/`Precision@5` golden benchmark,
+monotonicity and invariance checks, four-fifths fairness validation,
+prompt-injection guardrails, and FastAPI `TestClient` contract coverage.
+
 ## FastAPI service
 
 Start the API:

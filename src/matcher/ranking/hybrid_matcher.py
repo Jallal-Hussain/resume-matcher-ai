@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from matcher.taxonomy.normalizer import extract_skills
+from matcher.safety.guardrails import strip_prompt_injection
 
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -145,6 +146,7 @@ class HybridMatcher:
             or candidate_dict.get("text")
             or ""
         )
+        resume_text = " ".join(strip_prompt_injection(resume_text).split())
         resume_skills = candidate_dict.get("raw_skills")
         candidate_skill_text = " ".join(
             [resume_text, *(str(skill) for skill in (resume_skills or []))]

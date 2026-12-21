@@ -140,6 +140,85 @@ def sanitize_text(text: str) -> SafetyResult:
     )
 
 
+def evaluate_fairness(
+    cohort: Iterable[Mapping[str, object]] | Mapping[str, Iterable[object]],
+    score_key: str = "score",
+    group_key: str | None = None,
+    threshold: float | None = None,
+    **kwargs: object,
+) -> dict[str, object]:
+    """Evaluate the four-fifths rule on selection rates in a synthetic cohort."""
+    selection_threshold_alias = kwargs.get("selection_threshold")
+    if threshold is None and isinstance(selection_threshold_alias, (int, float)):
+        threshold = float(selection_threshold_alias)
+    grouped_scores: dict[str, list[float]] = {}
+
+    if isinstance(cohort, Mapping):
+        for group, scores in cohort.items():
+            if isinstance(scores, Mapping):
+                values = [float(scores[score_key])] if score_key in scores else []
+            else:
+                values = [float(score) for score in scores]
+            grouped_scores[str(group)] = values
+    else:
+        for record in cohort:
+            if group_key:
+                group = record.get(group_key)
+            else:
+                group = next(
+                    (
+                        record.get(key)
+                        for key in ("group", "demographic", "protected_group", "city")
+                        if key in record
+                    ),
+                    "cohort",
+                )
+            group_name = str(group if group is not None else "cohort")
+            raw_score = record.get(score_key)
+            if raw_score is None:
+                raw_score = record.get("selection_score")
+            if isinstance(raw_score, Mapping):
+                raw_score = raw_score.get("score")
+            if raw_score is None:
+                continue
+            grouped_scores.setdefault(group_name, []).append(float(raw_score))
+
+    all_scores = [
+        score
+        for scores in grouped_scores.values()
+        for score in scores
+    ]
+    auto_scale_threshold = (
+        0.75
+        if all_scores and max(abs(score) for score in all_scores) <= 1.0
+        else 75.0
+    )
+    selection_threshold = threshold if threshold is not None else auto_scale_threshold
+
+    group_rates: dict[str, float] = {}
+    for group, scores in grouped_scores.items():
+        if not scores:
+            continue
+        selected = sum(score >= selection_threshold for score in scores)
+        group_rates[group] = selected / len(scores)
+
+    if len(group_rates) < 2:
+        ratio = 1.0
+    else:
+        highest = max(group_rates.values())
+        lowest = min(group_rates.values())
+        ratio = lowest / highest if highest > 0 else 1.0
+
+    return {
+        "selection_threshold": selection_threshold,
+        "group_selection_rates": group_rates,
+        "min_group_selection_rate": min(group_rates.values(), default=0.0),
+        "max_group_selection_rate": max(group_rates.values(), default=0.0),
+        "selection_rate_ratio": ratio,
+        "passes_four_fifths": ratio >= 0.8,
+    }
+
+
 class GroundedOutputContract(BaseModel):
     """Strict LLM/fallback response contract."""
 
