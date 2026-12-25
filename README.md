@@ -150,7 +150,6 @@ prompt-injection protection.
 
 - [Changelog](CHANGELOG.md)
 - [Model Card](MODEL_CARD.md)
-- [Demo recording script](DEMO_SCRIPT.md)
 - [Rollback and incident runbook](RUNBOOK.md)
 - [CI workflow](.github/workflows/ci.yml)
 
