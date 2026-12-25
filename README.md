@@ -138,3 +138,41 @@ Example response:
 The ranker loads weights, the mandatory-cap threshold, and TF-IDF options from
 [`config/weights.json`](config/weights.json). Match results include
 `cap_applied` so callers can explain when the 55.0-point guardrail is active.
+
+## Release v1.0.0
+
+Version `v1.0.0` is the first complete release of the Resume Matcher AI service.
+The release combines deterministic and optional hybrid ranking, strict API
+validation, offline evaluation gates, fairness auditing, PII redaction, and
+prompt-injection protection.
+
+### Release artifacts
+
+- [Changelog](CHANGELOG.md)
+- [Model Card](MODEL_CARD.md)
+- [Demo recording script](DEMO_SCRIPT.md)
+- [Rollback and incident runbook](RUNBOOK.md)
+- [CI workflow](.github/workflows/ci.yml)
+
+### Release verification
+
+The release commit must pass the complete suite from the repository root:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m pytest -v
+```
+
+The suite should report `103 passed` before tagging `v1.0.0`.
+
+### Safety and intended use
+
+Resume Matcher AI is a human-in-the-loop decision-support tool for synthetic
+and offline evaluation. It must not automatically reject candidates or make
+sole-source hiring decisions. Benchmark values derive from synthetic data and
+do not establish real-world fairness or candidate-qualification accuracy.
+
+### Demo
+
+Add the completed 3–5 minute Loom, unlisted YouTube, or Drive link here before
+publishing the GitHub Release.

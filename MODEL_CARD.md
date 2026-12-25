@@ -11,8 +11,9 @@
 - **Training data provenance:** 100% synthetic. The benchmark, candidates,
   jobs, and outcomes are generated from the repository seed and synthetic JSONL
   files. No real candidate, employer, or protected-class data is used.
-- **Evaluation date and command:** Measurements come from the frozen benchmark
-  run with `python scripts/compare_rankers.py` and the Week 5 pytest gates.
+- **Evaluation date and command:** Release verification is measured against the
+  frozen benchmark with `python scripts/compare_rankers.py` and the full suite
+  with `python -m pytest -v` on 2026-12-25.
 - **Artifacts:** [ranking implementation](src/matcher/ranking/hybrid_matcher.py),
   [weights](config/weights.json), [golden benchmark](data/evaluation/golden_relevance_v1.jsonl),
   and [fairness guardrail](src/matcher/safety/guardrails.py).
