@@ -171,8 +171,3 @@ Resume Matcher AI is a human-in-the-loop decision-support tool for synthetic
 and offline evaluation. It must not automatically reject candidates or make
 sole-source hiring decisions. Benchmark values derive from synthetic data and
 do not establish real-world fairness or candidate-qualification accuracy.
-
-### Demo
-
-Add the completed 3–5 minute Loom, unlisted YouTube, or Drive link here before
-publishing the GitHub Release.
